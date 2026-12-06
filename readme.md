@@ -1,243 +1,248 @@
-# 👾 Pac-Man: AI Pathfinding Benchmark (BFS vs A*)
+# Pac-Man Maze Pathfinding Benchmark: BFS vs A*
 
-[![Academic Project](https://img.shields.io/badge/Project-Academic%20Assignment-blue.svg)](#)
-[![Python / Game Engine](https://img.shields.io/badge/Domain-Artificial%20Intelligence%20%26%20Game%20Dev-green.svg)](#)
-[![Institution](https://img.shields.io/badge/Institution-ITK%20Informatika-orange.svg)](#)
+Proyek tugas besar mata kuliah **Pengantar Kecerdasan Artifisial**. Aplikasi ini merupakan simulasi pathfinding berbasis grid: pemain mengendalikan Pac-Man, sedangkan Ghost mencari rute menuju posisi Pac-Man menggunakan **Breadth-First Search (BFS)** atau **A* Search**. Aplikasi juga menyediakan mode duel, perekaman input, playback, visualisasi proses pencarian, dan ekspor hasil pengujian.
 
-Dokumen ini merupakan **Game Design Document (GDD)** sekaligus spesifikasi teknis proyek tugas besar mata kuliah **Pengantar Kecerdasan Artifisial**, Institut Teknologi Kalimantan.
+## Gambaran proyek
 
----
+- **Platform:** PC/Desktop
+- **Bahasa:** Python
+- **Library:** pygame-ce
+- **Ukuran grid bawaan:** 21 × 21
+- **Gerakan:** empat arah (atas, bawah, kiri, kanan), tanpa diagonal
+- **Algoritma Ghost:** BFS dan A*
+- **Peta:** tiga maze JSON di folder `mazes/`
 
-## 📋 Informasi Tim & Proyek
+## Fitur aplikasi
 
-- **Mata Kuliah:** Pengantar Kecerdasan Artifisial
-- **Dosen Pengampu:** Bima Prihasto, S.Si., M.Si., Ph.D.
-- **Program Studi:** Informatika, Fakultas Sains dan Teknologi Informasi
+### Gameplay
+
+- Pac-Man dikendalikan pemain menggunakan WASD atau tombol panah.
+- Ghost bergerak otomatis mengejar posisi Pac-Man.
+- Kondisi permainan dapat dipilih sebagai **Pac-Man Diam** atau **Pac-Man Bergerak**.
+- Kondisi menang terjadi ketika Pac-Man mencapai Exit. Kondisi kalah terjadi ketika Ghost menempati petak Pac-Man.
+- Ada jeda awal sebelum karakter mulai bergerak.
+- Mode **BFS + A*** menjalankan dua Ghost dalam satu maze. Posisi awal kedua Ghost dapat digabung atau dipisah.
+
+### Pilihan maze
+
+Peta dibaca dari berkas JSON dan masing-masing menggunakan matriks grid: nilai `1` adalah dinding, sedangkan nilai selain `1` dapat dilewati.
+
+| Berkas | Nama pada konfigurasi | Karakteristik sesuai nama peta |
+|---|---|---|
+| `maze1.json` | Maze 1: Sedikit Belokan | Labirin dengan relatif sedikit belokan |
+| `maze2.json` | Maze 2: Banyak Belokan | Labirin dengan banyak belokan |
+| `maze3.json` | Maze 3: Memiliki Jalan Buntu | Labirin yang memiliki lorong buntu |
+
+Setiap berkas maze menyimpan grid, posisi awal Pac-Man, posisi awal Ghost, dan Exit. Posisi dalam grid menggunakan format `[baris, kolom]` dengan indeks dimulai dari 0.
+
+### Editor posisi awal dan biaya petak
+
+Sebelum gameplay, editor memungkinkan pengguna mengatur posisi Pac-Man, Ghost, dan Exit pada petak yang dapat dilewati. Posisi dapat diatur secara otomatis, acak, atau manual melalui editor. Pada mode duel, Ghost BFS dan A* dapat menggunakan satu posisi bersama atau dua posisi terpisah.
+
+Editor juga menyediakan fitur biaya petak (*cell cost*). Petak tanpa nilai khusus memiliki biaya 1; petak yang diberi nilai biaya lebih tinggi memerlukan waktu gerak lebih lama. Pengaturan posisi dan biaya disimpan di `settings.json`.
+
+**Perilaku biaya pada algoritma perlu dibedakan:**
+- **BFS** tetap menggunakan pencarian tanpa bobot untuk menemukan jalur dengan jumlah langkah paling sedikit. Argumen biaya tidak mengubah urutan pencarian BFS.
+- **A*** memasukkan biaya petak tujuan ke dalam biaya aktual `g(n)`, lalu menambahkan heuristik Manhattan.
+- Biaya petak juga memengaruhi jeda gerak Pac-Man dan Ghost.
+
+Karena BFS dan A* memperlakukan biaya petak secara berbeda, eksperimen yang bertujuan membandingkan keduanya berdasarkan jalur terpendek dalam jumlah langkah sebaiknya menggunakan biaya seragam (semua petak bernilai 1). Jika biaya khusus digunakan, interpretasi hasil harus memperhitungkan perbedaan objektif pencarian tersebut.
+
+### Visualisasi pencarian
+
+Selama permainan, aplikasi menampilkan:
+- **Area eksplorasi (*visited nodes*):** petak yang diekspansi oleh algoritma pada pencarian terakhir.
+- **Jalur solusi (*path*):** rute hasil pencarian yang digunakan Ghost untuk bergerak.
+- **Identitas algoritma:** label dan warna berbeda untuk Ghost BFS dan A* pada mode duel.
+- **HUD:** statistik pencarian Ghost.
+
+### Mode manual, record, dan playback
+
+Mode dipilih dari menu sebelum permainan dibuat.
+
+1. **Manual** menjalankan gameplay biasa tanpa merekam input.
+2. **Record** merekam perintah arah pemain. Perekaman dimulai otomatis saat sesi berjalan dan dapat dihentikan melalui tombol STOP atau ESC. Rekaman disimpan sebagai file JSON di folder `input_recordings/`.
+3. **Playback** memuat rekaman yang sudah tersimpan. Pengguna memilih algoritma pertama yang dijalankan; setelah playback pertama selesai, aplikasi menjalankan algoritma lainnya menggunakan rekaman dan kondisi awal yang sama.
+
+Rekaman menyimpan metadata, versi skema, tick rate, daftar event input `PRESS`/`RELEASE`, serta kondisi awal eksperimen. Kondisi awal mencakup data maze, posisi karakter, Exit, pengaturan spawn, biaya petak, konfigurasi gerak, dan informasi pendukung playback. Playback mengirim ulang perintah input melalui jalur input permainan, bukan memindahkan Pac-Man secara langsung ke koordinat hasil rekaman.
+
+Fitur **Recording Manager** dapat menampilkan, mengganti nama, menghapus satu, atau menghapus seluruh rekaman yang valid. File yang sedang digunakan playback tidak dapat dihapus melalui manager.
+
+### Hasil playback dan ekspor CSV
+
+Setelah pasangan playback dijalankan, layar hasil menampilkan perbandingan BFS dan A*, termasuk status, jumlah input yang diterapkan, tick, statistik pencarian, dan informasi desinkronisasi. Hasil dapat dilihat sebagai angka atau visualisasi jejak permainan.
+
+Tombol **EXPORT CSV** mengekspor hasil playback ke file baru di folder `hasil_pengujian/`. Nama file menggunakan timestamp. File menggunakan pemisah kolom titik koma dan format desimal koma agar lebih mudah dibuka di Excel dengan pengaturan regional Indonesia. Hasil playback yang dihentikan manual (status `stopped`) tidak dimasukkan sebagai hasil uji valid.
+
+Kolom ekspor meliputi nomor uji, maze, urutan uji pada maze, nama rekaman, algoritma, status, pemenang, jumlah input, tick, waktu pencarian, simpul yang dieksplorasi, panjang jalur, jumlah desinkronisasi, dan posisi awal.
+
+## Algoritma pathfinding
+
+### Breadth-First Search (BFS)
+
+BFS menggunakan struktur data **queue (FIFO)**. Simpul dieksplorasi berdasarkan urutan kedalaman, sehingga pada grid dengan biaya langkah seragam BFS menemukan jalur dengan jumlah langkah minimum.
+
+Kompleksitas umum BFS pada graf adalah:
+
+- Waktu: `O(V + E)`
+- Ruang: `O(V)`
+
+Implementasi berada di `algoritma/bfs.py`.
+
+### A* Search
+
+A* menggunakan **priority queue (min-heap)** dan fungsi evaluasi:
+
+```text
+f(n) = g(n) + h(n)
+```
+
+- `g(n)` adalah biaya aktual dari titik awal menuju simpul `n`.
+- `h(n)` adalah estimasi biaya dari simpul `n` menuju target.
+- Heuristik yang digunakan adalah Manhattan Distance:
+
+```text
+h(n) = |baris_sekarang - baris_tujuan|
+     + |kolom_sekarang - kolom_tujuan|
+```
+
+Heuristik Manhattan sesuai dengan gerakan empat arah tanpa diagonal. Implementasi berada di `algoritma/astar.py`.
+
+### Perencanaan jalur dinamis
+
+Pada kondisi Pac-Man bergerak, setiap kali Pac-Man berpindah petak, aplikasi menghitung ulang jalur Ghost dari posisi Ghost saat itu menuju posisi Pac-Man terbaru. Dengan demikian, target pencarian dapat berubah selama permainan. Pada kondisi Pac-Man diam, target tetap berada pada posisi awalnya.
+
+## Definisi metrik
+
+Statistik Ghost dihitung dari pemanggilan pencarian jalur yang dilakukan selama sesi:
+
+| Metrik | Makna pada implementasi |
+|---|---|
+| Search time (ms) | Rata-rata durasi satu pemanggilan pencarian, dikonversi ke milidetik |
+| Nodes explored | Rata-rata jumlah simpul yang diekspansi dalam satu pemanggilan pencarian |
+| Path length | Jumlah langkah pada jalur pencarian terakhir |
+
+**Catatan:** nilai `search_time_ms` dan `nodes_explored` pada HUD/hasil playback bukan total akumulasi sepanjang permainan. Keduanya merupakan rata-rata per pencarian ulang. `path_length` merupakan panjang jalur terakhir yang dihitung. Pengukuran waktu menggunakan `time.perf_counter()` pada fungsi algoritma.
+
+## Dua jalur pengujian yang tersedia
+
+### 1. Pengujian playback melalui aplikasi
+
+Alur yang direkomendasikan untuk membandingkan perilaku Ghost pada input pemain yang sama:
+
+1. Pilih **Record Mode** dan mainkan Pac-Man.
+2. Hentikan rekaman untuk menyimpan input dan kondisi awal.
+3. Buka **Playback Mode**, pilih rekaman, lalu pilih BFS atau A* sebagai algoritma pertama.
+4. Aplikasi menjalankan algoritma yang dipilih, kemudian menjalankan algoritma lainnya dengan rekaman yang sama.
+5. Tinjau hasil pasangan dan ekspor CSV.
+
+Setiap playback membangun ulang kondisi awal dari data rekaman. Perbandingan berpasangan ini dimaksudkan agar kedua algoritma menerima urutan input pemain yang sama.
+
+### 2. Benchmark statis melalui skrip
+
+Skrip `pengujian/experiment.py` menjalankan BFS dan A* pada tiga maze menggunakan koordinat `ghost_start` sebagai titik awal dan `pacman_start` sebagai tujuan. Skrip menulis satu hasil per algoritma per maze ke `results.csv` di direktori kerja.
+
+Jalankan dengan:
+
+```bash
+python -m pengujian.experiment
+```
+
+Skrip ini merupakan benchmark pencarian statis terpisah dari sistem Record/Playback. Skrip melakukan satu pemanggilan BFS dan satu pemanggilan A* untuk setiap maze, sehingga hasil satu kali jalan tidak boleh dianggap sebagai rata-rata dari banyak pengulangan.
+
+## Struktur proyek
+
+```text
+.
+├── algoritma/
+│   ├── astar.py          # Implementasi A*
+│   ├── bfs.py            # Implementasi BFS
+│   ├── biaya.py          # Pembacaan biaya petak
+│   └── hasil.py          # Format keluaran algoritma
+├── assets/
+│   ├── audio/            # Audio/BGM opsional
+│   └── sprites/          # Sprite karakter
+├── core/
+│   ├── audio.py          # Pengelolaan audio
+│   ├── config.py         # Konfigurasi aplikasi dan maze
+│   ├── game.py           # State dan mekanika permainan
+│   └── recorder.py       # Recording, playback, dan sesi eksperimen
+├── mazes/
+│   ├── maze1.json
+│   ├── maze2.json
+│   └── maze3.json
+├── pengujian/
+│   ├── experiment.py     # Benchmark statis
+│   └── ekspor.py         # Ekspor hasil playback ke CSV
+├── tampilan/             # Menu, HUD, editor, playback, dan visualisasi
+├── tests/                # Pengujian otomatis
+├── main.py               # Entry point aplikasi
+└── requirements.txt
+```
+
+## Instalasi dan menjalankan aplikasi
+
+Disarankan menggunakan Python 3.10 atau lebih baru.
+
+```bash
+python -m venv .venv
+```
+
+Aktifkan virtual environment:
+
+**Windows**
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+**Linux**
+```bash
+source .venv/bin/activate
+```
+
+Pasang dependensi dan jalankan aplikasi:
+
+```bash
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Aplikasi menggunakan pygame-ce. Modulnya tetap diimpor melalui nama `pygame`.
+
+## Menjalankan pengujian otomatis
+
+Pengujian otomatis berada di folder `tests/` dan menggunakan SDL dummy driver agar pengujian tidak memerlukan jendela permainan normal.
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+## File data lokal
+
+- `settings.json` menyimpan pengaturan kontrol, spawn, dan biaya petak.
+- `input_recordings/` menyimpan rekaman input pemain.
+- `hasil_pengujian/` menyimpan CSV hasil playback.
+- `results.csv` adalah keluaran benchmark statis.
+
+Sebagian file data tersebut merupakan hasil penggunaan aplikasi dan tidak harus tersedia di repository agar aplikasi dapat dijalankan. Folder atau file akan dibuat saat diperlukan.
+
+## Informasi akademik
+
+- **Mata kuliah:** Pengantar Kecerdasan Artifisial
+- **Program studi:** Informatika
 - **Institusi:** Institut Teknologi Kalimantan
+- **Kelompok:** 5-B
 
-### Kelompok 5-B
+### Anggota kelompok
 
-| NIM | Nama Anggota |
-| :---: | :--- |
-| `11251064` | Anivah Mu'athiyah |
-| `11251078` | Remarsya Fredericha |
-| `11251086` | Andi Firaz Nadhir Baihaqi |
-| `11251092` | Daniel Phillip Limbhoro |
-| `11251094` | Huwaiza Ahmad Azfa |
-
----
-
-## 📌 Ringkasan Eksekutif (Executive Summary)
-
-- **Judul Proyek:** Analisis Perbandingan Kinerja Algoritma Breadth-First Search (BFS) dan $A^*$ pada AI Pengejar dalam Permainan Pac-Man
-- **Genre:** 2D Grid-Based Arcade / Pathfinding Simulation
-- **Platform:** PC / Desktop (Keyboard Control)
-- **Tujuan Utama:** Membandingkan kinerja algoritma *Uninformed Search* (**BFS**) dan *Informed Search* (**$A^*$**) pada karakter hantu (*Ghost*) yang mengejar Pac-Man dalam lingkungan labirin 2D.
-
-### 🔄 Core Loop Permainan
-
-```mermaid
-flowchart LR
-    A[Pilih Maze & Algoritma AI] --> B[Pac-Man Bergerak via Keyboard]
-    B --> C[AI Ghost Hitung Rute Ulang]
-    C --> D{Kondisi Akhir?}
-    D -- Exit Tercapai --> E[MENANG]
-    D -- Pac-Man Tertangkap --> F[KALAH]
-```
+| NIM | Nama |
+|---:|---|
+| 11251064 | Anivah Mu'athiyah |
+| 11251078 | Remarsya Fredericha |
+| 11251086 | Andi Firaz Nadhir Baihaqi |
+| 11251092 | Daniel Phillip Limbhoro |
+| 11251094 | Huwaiza Ahmad Azfa |
 
 ---
 
-## 🎮 Aturan & Mekanisme Permainan (Gameplay Mechanics)
-
-### 1. Karakter & Entitas
-
-- **Pac-Man (Player):**
-  - Dikendalikan pemain menggunakan keyboard (Tombol Panah / WASD).
-  - Bergerak 4 arah (Atas, Bawah, Kiri, Kanan) dalam sistem grid 2D (tanpa pergerakan diagonal).
-  - **Misi:** Mencapai titik pintu keluar (*exit*) sebelum tertangkap *Ghost*.
-- **Ghost / Hantu (AI Character):**
-  - Dikendalikan penuh oleh Agen AI.
-  - Mengejar Pac-Man secara otomatis menggunakan algoritma pencarian pilihan pemain (**BFS** atau **$A^*$**).
-
-### 2. Aturan Dasar Permainan
-
-1. Karakter tidak dapat melompati atau menembus dinding (*obstacles*).
-2. Pergerakan bersifat *4-directional* dengan *step cost* homogen ($g(n) = 1$ untuk setiap sel grid).
-3. **Kondisi Menang (*Victory*):** Koordinat Pac-Man berada di titik *exit*.
-4. **Kondisi Kalah (*Defeat*):** Koordinat *Ghost* menempati sel grid yang sama dengan Pac-Man (tertangkap).
-
-### 3. Mode Duel (BFS + A*) dan Pengaturan Spawn
-
-- Pada layar **PENGATURAN GAME**, pilih **BFS + A\*** (tombol ketiga, atau tekan `B` / `Tab` sampai pilihan itu aktif). Akan ada dua ghost sekaligus dalam satu maze: ghost biru memakai BFS, ghost oranye memakai A\*. Posisi awal keduanya bisa disamakan atau dipisahkan di editor (lihat poin berikutnya).
-- Mode duel bisa diatur di editor: tombol **GABUNG** / **PISAH** atau kunci **G**. Saat **GABUNG**, BFS dan A\* memakai satu titik ghost yang sama dengan label **BFS / A\***. Saat **PISAH**, ada dua titik ghost yang bisa diklik sendiri-sendiri: **2** memilih BFS, **4** memilih A\*, dan masing-masing memakai label warnanya sendiri.
-- Nama algoritma ditulis penuh di dekat masing-masing ghost: **BFS** (biru) dan **A\*** (oranye). Saat keduanya masih bertumpuk di satu petak, labelnya menjadi **BFS / A\***; setelah berpisah, tiap ghost membawa labelnya sendiri.
-- Setelah menekan **MULAI GAME**, muncul layar **ATUR POSISI AWAL**. Pilih entitas dengan tombol/kunci `1`=`Pac-Man`, `2`=`Ghost`, `3`=`Exit`, lalu klik petak mana pun yang berupa jalan; entitas lama di petak itu otomatis ditukar. `R` mengembalikan posisi otomatis, `A` mengacak, `ENTER`/`MULAI` memakai posisi tersebut, `ESC` kembali. Pilihan ini disimpan ke `settings.json` dan dipakai juga saat replay.
-- Saat game dimulai ada jeda **2 detik** sebelum karakter bergerak (HUD menampilkan hitung mundur), supaya posisi awal ghost bisa dilihat. Jeda diatur lewat `START_DELAY_SECONDS` di `core/config.py`.
-- Posisi awal juga bisa diatur langsung lewat file `settings.json`, blok `"spawn"`:
-
-```json
-"spawn": {
-  "mode": "auto",
-  "pacman": [18, 19],
-  "ghosts": [[19, 8], [1, 1]],
-  "exit": [4, 1]
-}
-```
-
-| `mode` | Perilaku |
-| :--- | :--- |
-| `"auto"` | Posisi dihitung otomatis secara deterministik memakai BFS (default, hasil konsisten). |
-| `"random"` | Posisi diacak setiap kali game dimulai, tetap di jalan yang saling terjangkau. |
-| `"manual"` | Memakai koordinat `[baris, kolom]` yang ditulis di `pacman`, `ghosts`, dan `exit`. Koordinat yang tidak valid otomatis diganti posisi `auto`. |
-
-- Koordinat **baris dan kolom dimulai dari 0** dan harus berada di jalan (`0`), bukan dinding (`1`). Mode duel memakai entri pertama `ghosts` untuk kedua algoritma (GUI menulis dua entri identik supaya mudah dibaca).
-- Mengubah spawn hanya memengaruhi simulasi dalam game. File maze di `mazes/` dan skrip benchmark di `pengujian/experiment.py` tetap memakai koordinat bawaan maze, sehingga angka eksperimen lama tetap dapat dibandingkan.
-- Koridor maze kini ditampilkan dengan garis kotak grid tipis untuk memudahkan membaca posisi tiap sel.
-
-### 4. Biaya (cost) per petak
-
-- Di layar **ATUR POSISI AWAL**, tekan **C** atau tombol **COST** untuk masuk mode biaya. Tekan angka **4-9** untuk memilih nilai (atau **+** / **-** untuk menaikkan / menurunkan, 1-99), lalu klik petak untuk memasang biaya tersebut. **Klik kanan** menghapus biaya satu petak, **H** menghapus semua biaya.
-- Angka biaya tampil di sudut kanan bawah petak. Petak tanpa biaya berharga 1; biaya disimpan di `settings.json` sebagai blok `"costs": [[baris, kolom, nilai], ...]`.
-- Biaya ikut dihitung saat mencari jalur: A\* memakai `g(n) + biaya sel`, sedangkan BFS otomatis berubah ke pencarian berbobot (Dijkstra) agar tetap menemukan jalur termurah. Tanpa biaya, kedua algoritma masih memakai kode aslinya, sehingga hasil benchmark lama tidak berubah.
-- Biaya juga mengatur kecepatan: memasuki petak dengan cost `N` memakan waktu `N` kali jeda gerak dasar. Jadi cost 2 terasa seperti dua langkah, cost 3 seperti tiga langkah. Berlaku untuk Pac-Man maupun ghost.
-
-### 5. Legenda visual pencarian
-
-- **Biru (Visited / Explored Nodes):** semua sel yang benar-benar dikunjungi dan diperiksa algoritma saat mencari tujuan. Cabang biru yang berhenti di jalan buntu adalah area eksplorasi yang terbukti tidak mengarah langsung ke tujuan.
-- **Kuning (Final Solution Path):** jalur akhir yang berhasil ditemukan dari titik awal ghost ke target setelah tujuan tercapai. Jalur ini digambar di atas area biru supaya mudah dibedakan.
-- Data biru berasal dari himpunan sel yang diekspansi algoritma (`with_visited=True`); jalur kuning berasal dari jalur yang sama dengan yang dipakai ghost bergerak. Tanpa opsi tersebut, algoritma tetap mengembalikan 3 nilai seperti versi awal sehingga benchmark tidak berubah.
-
-### 6. Rekam Input Pemain & Playback (Input Recording)
-
-Mode dipilih **sebelum** game dibuat, lewat layar **PILIH MODE** (menu MULAI):
-
-- **MANUAL MODE** — gameplay lama tanpa recorder, tanpa panel playback.
-- **RECORD MODE** — konfigurasi maze/spawn sama seperti manual, kondisi `Pac-Man Bergerak` dipaksa, dan rekaman dimulai otomatis pada tick pertama. Selama game hanya ada indikator ringkas `REC <jumlah input> | tick <n>` dan tombol **STOP**. STOP menyimpan file JSON unik ke `input_recordings/` lalu menampilkan halaman ringkasan dengan **KEMBALI KE MENU**. Arah yang masih ditahan dilepaskan otomatis saat STOP agar replay tidak macet.
-- **PLAYBACK MODE** — halaman konfigurasi terpisah: pilih rekaman (↑/↓), pilih **BFS** atau **A*** (←/→), **PLAY**, **BACK**. Metadata rekaman (nama, jumlah input, durasi, tick rate, schema) ditampilkan. Game dibuat dari kondisi awal rekaman dengan algoritma pilihan pengguna. Selama game hanya indikator `PLAYBACK <ALGO> <tick>` + **STOP**; keyboard arah fisik diabaikan.
-
-Isi file rekaman: `schema_version`, `recording_name`, `simulation_tick_rate`, durasi (tick), jumlah event, algoritma saat perekaman (metadata), **kondisi awal lengkap** (grid maze, posisi Pac-Man/ghost/exit, cost, konfigurasi gerak, key binding, seed), dan daftar `input_events` (`tick`, `sequence`, `PRESS`/`RELEASE`, arah). Tidak ada koordinat/teleport; playback memakai `Game.submit_input`, movement dan collision asli.
-
-Setelah playback selesai/dihentikan, halaman **HASIL PLAYBACK** menampilkan recording, algoritma, status, metrik (waktu pencarian, simpul, panjang jalur), lalu **PLAY AGAIN**, **GANTI KE A*/BFS** (rekaman yang sama, algoritma lain), dan **KE MENU**. Hasil juga masuk layar INFO.
-
-Dari menu utama, tombol **RECORDINGS** (atau `4`) membuka **RECORDING MANAGER**: daftar semua rekaman dengan nama, tanggal, jumlah input, dan durasi. **DELETE** meminta konfirmasi dengan nama rekaman; **DELETE ALL** meminta dua konfirmasi dan hanya menghapus file rekaman valid di `input_recordings/`. File rusak, symlink, path di luar direktori, dan file non-rekaman tidak dihapus. Daftar diperbarui otomatis setelah penghapusan atau penyimpanan rekaman baru.
-
-Jalankan tes otomatis dengan:
-
-```text
-.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
-```
-
----
-
-## 🗺️ Desain Labirin (Maze Design)
-
-Permainan menyediakan 3 opsi peta labirin untuk menguji efisiensi algoritma pada variasi kompleksitas geometri yang berbeda:
-
-| Level | Fitur Geometri Labirin | Tujuan Pengujian AI |
-| :--- | :--- | :--- |
-| **Maze 1: Sedikit Belokan** | Area relatif terbuka dengan hambatan minimal. | Memeriksa performa dasar pencarian jalur langsung tanpa rintangan kompleks. |
-| **Maze 2: Banyak Belokan** | Koridor padat dan berkelok-kelok tajam. | Memeriksa jumlah ekspansi simpul pada navigasi berbelok. |
-| **Maze 3: Jalan Buntu** | Terdapat beberapa lorong mati (*dead-ends*). | Memuji efisiensi evaluasi heuristik agar AI menghindari eksplorasi jalur buntu. |
-
----
-
-## 🤖 Spesifikasi Agen AI & Kerangka PEAS
-
-Sistem AI pada *Ghost* dirancang menggunakan kerangka kerja **PEAS** (*Performance Measure, Environment, Actuators, Sensors*):
-
-```text
-+-------------------------------------------------------------------------+
-|                               SENSORS                                   |
-| (Deteksi Posisi Ghost, Posisi Pac-Man, & Matriks Grid Labirin)          |
-+-------------------------------------------------------------------------+
-                                    │
-                                    ▼
-+-------------------------------------------------------------------------+
-|                               AGEN AI                                   |
-|               [ Algoritma Pilihan: BFS atau A* ]                        |
-+-------------------------------------------------------------------------+
-                                    │
-                                    ▼
-+-------------------------------------------------------------------------+
-|                              ACTUATORS                                  |
-|         (Eksekusi Pergerakan Ghost: Atas, Bawah, Kiri, Kanan)           |
-+-------------------------------------------------------------------------+
-```
-
-### Tabel Komponen PEAS
-
-- **Performance Measure:** Kecepatan waktu pencarian (*search time*), jumlah simpul yang diperiksa (*nodes explored*), dan efisiensi panjang jalur (*path length*).
-- **Environment:** Grid 2D statis/dinamis (Jalur, Dinding, Exit, Pac-Man, dan Ghost).
-- **Actuators:** Pergerakan fisik Ghost ke 4 arah mata angin pada grid.
-- **Sensors:** Pembacaan titik koordinat Pac-Man, Ghost, serta representasi peta matriks labirin.
-
----
-
-## 🧠 Algoritma Pathfinding
-
-### 1. Breadth-First Search (BFS) — Uninformed Search
-
-- **Prinsip:** Menelusuri seluruh simpul pada tingkat kedalaman saat ini sebelum berlanjut ke tingkat berikutnya (*level-by-level*).
-- **Struktur Data:** Queue (FIFO).
-- **Karakteristik:** Menjamin jalur terpendek dalam hal jumlah langkah pada grid berbobot seragam, tetapi cenderung memeriksa lebih banyak simpul.
-
-### 2. $A^*$ (A-Star Search) — Informed Search
-
-- **Prinsip:** Menentukan simpul terbaik berdasarkan fungsi evaluasi biaya minimum:
-
-  $$f(n) = g(n) + h(n)$$
-
-- $g(n)$: Biaya aktual dari titik awal *Ghost* ke simpul $n$.
-- $h(n)$: Perkiraan biaya (heuristik) dari simpul $n$ ke target Pac-Man.
-- **Fungsi Heuristik (Manhattan Distance):**
-
-  $$h(n) = |x_n - x_t| + |y_n - y_t|$$
-
-- **Struktur Data:** Priority Queue / Min-Heap.
-- **Karakteristik:** Menggunakan informasi heuristik untuk mengarahkan pencarian langsung ke posisi target, mengurangi eksplorasi simpul yang tidak relevan.
-
-### 3. Logika Dynamic Path Planning
-
-Karena Pac-Man dikendalikan pemain dan berpindah koordinat, *Ghost* akan memicu kalkulasi ulang (*re-pathfinding*) setiap kali Pac-Man melangkah 1 kotak grid, menggunakan koordinat Ghost terbaru sebagai titik awal (*start*) dan koordinat Pac-Man terbaru sebagai titik tujuan (*goal*).
-
----
-
-## 📊 Skenario & Parameter Pengujian Benchmark
-
-### Skenario
-
-1. **Pac-Man Diam (Static Target):** Mengukur efisiensi komputasi murni pencarian satu rute utuh dari titik *start* ke *goal*.
-2. **Pac-Man Bergerak (Dynamic Target):** Mengukur performa pencarian dinamis saat rute dihitung berulang kali sepanjang sesi permainan.
-
-### Parameter Evaluasi
-
-- ⏱️ **Search Time (ms):** Waktu yang dibutuhkan algoritma untuk menyelesaikan komputasi rute.
-- 🔍 **Nodes Explored:** Jumlah total simpul/kotak grid yang diperiksa selama proses pencarian.
-- 📏 **Path Length:** Total langkah (*cost*) jalur solusi yang dihasilkan.
-- 🏆 **Game Outcome:** Status akhir sesi permainan (Menang/Kalah) dan total waktu durasi main.
-
----
-
-## 📅 Jadwal Pengerjaan Proyek
-
-```mermaid
-gantt
-    title Timeline Pengerjaan Tugas Besar
-    dateFormat YYYY-MM-DD
-    section Perencanaan
-    Studi Literatur & Proposal       :done, 2026-10-15, 7d
-    Perancangan Maze & Mekanisme     :done, 2026-10-22, 14d
-    section Implementasi
-    Pergerakan Pac-Man & Ghost       :active, 2026-11-05, 14d
-    Implementasi BFS & A*            :active, 2026-11-12, 14d
-    section Pengujian & Laporan
-    Pengujian 3 Maze & 2 Kondisi     :2026-11-19, 14d
-    Analisis Results & Refactoring   :2026-11-26, 14d
-    Laporan Akhir & Finalization     :2026-12-03, 7d
-```
-
----
-
-## 📄 Lisensi & Hak Cipta
-
-Diikutsertakan sebagai bagian dari Tugas Besar Mata Kuliah **Pengantar Kecerdasan Artifisial (2026)** — Institut Teknologi Kalimantan.
+Proyek akademik untuk membandingkan algoritma pencarian jalur BFS dan A* pada simulasi permainan Pac-Man.
