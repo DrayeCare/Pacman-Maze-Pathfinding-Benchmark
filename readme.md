@@ -107,7 +107,7 @@ f(n) = g(n) + h(n)
 ```
 
 - `g(n)`: biaya aktual dari titik awal menuju simpul `n`.
-- `h(n)`: estimasi biaya dari simpul `n menuju target.
+- `h(n)`: estimasi biaya dari simpul `n` menuju target.
 - Heuristik: Manhattan Distance.
 
 ```text
@@ -131,7 +131,7 @@ Menjalankan permainan biasa. Pemain mengendalikan Pac-Man secara langsung, semen
 
 ### 2. Record Mode
 
-Record Mode merekam perintah input pemain. Perekaman dimulai otomatis saat permainan berjalan dan dapat dihentikan melalui tombol **STOP** atau tombol **ESC**.
+Record Mode merekam perintah input pemain. Perekaman dimulai otomatis saat permainan berjalan dan dapat dihentikan melalui tombol **STOP** atau tombol **ESC**. Dalam mode ini, kondisi permainan dipaksa menjadi **Pac-Man Bergerak**, karena sistem perekaman menangkap input arah pemain.
 
 Rekaman menyimpan:
 - Metadata rekaman dan versi schema.
